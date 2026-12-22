@@ -1,0 +1,47 @@
+{
+    "champion_model": "3. Random Forest",
+    "best_xgb_params": {
+        "clf__subsample": 1.0,
+        "clf__n_estimators": 100,
+        "clf__max_depth": 3,
+        "clf__learning_rate": 0.05,
+        "clf__colsample_bytree": 1.0
+    },
+    "triage_top20_probability_threshold": 0.5543,
+    "numeric_features": [
+        "time_in_hospital",
+        "num_lab_procedures",
+        "num_procedures",
+        "num_medications",
+        "number_outpatient",
+        "number_emergency",
+        "number_inpatient",
+        "number_diagnoses",
+        "age_numeric",
+        "total_prior_visits",
+        "has_prior_inpatient",
+        "num_med_changes",
+        "num_active_dm_meds",
+        "insulin_changed",
+        "labs_per_day",
+        "discharged_to_home"
+    ],
+    "categorical_features": [
+        "race",
+        "gender",
+        "A1Cresult",
+        "max_glu_serum",
+        "diag_1_group",
+        "change",
+        "diabetesMed"
+    ],
+    "test_metrics": {
+        "Model": "3. Random Forest",
+        "PR-AUC (Primary)": 0.1465,
+        "ROC-AUC": 0.6296,
+        "Recall @ Top20%": 0.3365,
+        "Precision @ Top20%": 0.1511,
+        "F1 @ Top20%": 0.2085,
+        "F2 @ Top20%": 0.2702
+    }
+}
