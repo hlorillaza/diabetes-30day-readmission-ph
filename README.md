@@ -50,3 +50,15 @@ At 8.98% baseline (~90 readmissions) and 15.11% precision (~30 captured in 200 f
 ## 7. How to Reproduce
 1. Install dependencies: `pip install -r requirements.txt`
 2. Open and run `diabetes_readmission_capstone.ipynb` sequentially in Google Colab or Jupyter Notebook.
+
+## 8. Dataset Citation & License
+
+**Dataset Repository (UCI Machine Learning Repository):**  
+Clore, J., Cios, K., DeShazo, J., & Strack, B. (2014). *Diabetes 130-US Hospitals for Years 1999-2008* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5230J
+
+**Original Introducing Paper:**  
+Strack, B., DeShazo, J. P., Gennings, C., Olmo, J. L., Ventura, S., Cios, K. J., & Clore, J. N. (2014). Impact of HbA1c measurement on hospital readmission rates: Analysis of 70,000 clinical database patient records. *BioMed Research International*, 2014, Article 781670. https://doi.org/10.1155/2014/781670
+
+**Source & License:**  
+De-identified abstract of the Health Facts database (Cerner Corporation, Kansas City, MO), made available under the [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) license.  
+*Changes made:* Removed terminal/hospice discharges, deduplicated to each patient's first encounter, winsorized extreme numeric outliers at the 99th percentile, preserved missing `A1Cresult` and `max_glu_serum` entries as `'Not_Measured'`, and engineered clinical features (`diag_1_group`, `total_prior_visits`, `has_prior_inpatient`, `num_med_changes`, `num_active_dm_meds`, `insulin_changed`, `labs_per_day`, and `discharged_to_home`).
