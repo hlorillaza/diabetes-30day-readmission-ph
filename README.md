@@ -2,15 +2,15 @@
 # Predicting 30-Day Diabetic Hospital Readmissions (Philippine Healthcare Context)
 
 ## 1. Clinical Problem & Local Relevance
-Preventable 30-day hospital readmissions strain acute bed capacity, drive out-of-pocket costs, and complicate chronic disease continuity. In urban Philippine tertiary hospitals, diabetic discharges face polypharmacy fragmentation, silent financial non-adherence, outpatient attrition, and transit barriers within the first 72 hours post-discharge.
+Preventable 30-day hospital readmissions strain acute bed capacity, drive out-of-pocket costs, and complicate chronic disease continuity. In urban Philippine tertiary hospitals, diabetic discharges face polypharmacy confusion or fragmentation, non-adherence due to financial reaasons, outpatient attrition due to various factors, and transit barriers within the first 72 hours post-discharge.
 
-This capstone builds a reproducible, leak-free machine learning pipeline to **rank diabetic discharges into a resource-feasible Top-20% transitional care queue** (e.g., 72-hour teleconsult check-in and medication reconciliation).
+This capstone builds a reproducible, machine learning pipeline to rank diabetic discharges into a resource-feasible Top-20% transitional care queue (e.g., 72-hour teleconsult check-in and medication reconciliation).
 
 ## 2. Dataset & Cohort Cleaning
 * **Source:** UCI Diabetes 130-US Hospitals Dataset (1999–2008; 101,766 raw encounters, 71,518 unique patients, 50 features).
-* **Leakage Prevention:** Removed terminal/hospice discharges (2,423 encounters) and kept only the **first encounter per unique patient**, eliminating repeat-visit leakage.
-* **Final Clean Cohort:** **69,977 unique patients** with an **8.98%** baseline 30-day readmission rate.
-* **Feature Engineering:** Mapped 700+ ICD-9 primary diagnoses (`diag_1`) into organ-system groups, preserved missing `A1Cresult` / `max_glu_serum` as `'Not_Measured'`, engineered prior utilization totals (`total_prior_visits`, `has_prior_inpatient`), medication titration counts (`num_med_changes`, `num_active_dm_meds`, `insulin_changed`), care intensity (`labs_per_day`), and routine discharge home (`discharged_to_home`). Winsorized extreme right-skewed outliers at the 99th percentile.
+* **Leakage Prevention:** Removed terminal/hospice discharges (2,423 encounters) and kept only the first encounter per unique patient, eliminating duplication.
+* **Final Clean Cohort:** 69,977 unique patients with an 8.98% baseline 30-day readmission rate.
+* **Feature Engineering:** Mapped 700+ ICD-9 primary diagnoses (`diag_1`) into organ-system groups, preserved missing `A1Cresult` / `max_glu_serum` as `'Not_Measured'`, engineered prior utilization totals (`total_prior_visits`, `has_prior_inpatient`), medication titration counts (`num_med_changes`, `num_active_dm_meds`, `insulin_changed`), care intensity (`labs_per_day`), and routine discharge home (`discharged_to_home`). Capped upper-tail outliers above the 99th percentile (Winsorization) rather than dropping rows.
 
 ## 3. Model Comparison (Held-Out Test Set: n = 13,996 | Split: 80/20)
 All models used class-weighting (`10.14 : 1` training imbalance ratio) and an identical leak-free `ColumnTransformer` preprocessing pipeline.
@@ -30,22 +30,37 @@ All models used class-weighting (`10.14 : 1` training imbalance ratio) and an id
 * **Score Calibration Note:** Because `class_weight='balanced'` shifts predicted values upward, `0.5543` operates as a **risk-ranking score** rather than a literal 55% readmission probability.
 
 ## 4. Operational Economics (Philippine Setting, Per 1,000 Discharges)
-At 8.98% baseline (~90 readmissions) and 15.11% precision (~30 captured in 200 flagged discharges), assuming 25%–30% intervention effectiveness yields **~8–9 prevented readmissions** against a **₱300,000** transitional-care cost (200 × ₱1,500):
-* **Basic ward / public case rate (₱35,000/stay):** ~Break-even (−₱20,000 to +₱15,000); primary benefit is freed acute bed capacity.
-* **Private Metro Manila tertiary stay (₱60,000/stay):** **+₱180,000 to +₱240,000 net savings** (60%–80% ROI).
 
+Out of every 1,000 diabetic patients discharged, about 90 return within 30 days (8.98% baseline). Flagging the highest-risk 20% (200 patients) catches about 30 of those returning patients (15.11% precision). If follow-up care prevents 25%–30% of those caught cases from coming back, the hospital avoids roughly 7.6–9.1 repeat stays per 1,000 discharges.
+
+Because patient payment models differ by hospital type, this analysis separates costs into two tiers:
+
+- **Public ward / basic case rate (₱35,000 per stay):** Uses an incremental cost of ₱500 per flagged patient** (₱100,000 total) given that government hospital OPD consultation is mostly free/ no patient out of pocket payment to MD, since doctor and nurse follow-up time is absorbed into existing shifts.
+  - **Estimated net savings:** +₱164,000 to +₱217,000 (164%–217% return)
+  - **Break-even:** Prevent ~3 repeat stays (9.5% success rate)
+  - *Note: If a public ward funded a standalone ₱1,500/patient package (₱300,000 total) instead, it would sit near break-even (−₱36,000 to +₱17,000; 28.4% break-even), with freed-up bed capacity as the main benefit.*
+
+- **Private Metro Manila tertiary hospital (₱60,000 per stay):** Uses a fully loaded package cost of ₱1,500 per flagged patient (₱300,000 total).
+  - **Estimated net savings:** +₱153,000 to +₱244,000 (51%–81% return)
+  - **Break-even:** Prevent 5 repeat stays (16.5% success rate)
+    
 ## 5. Explainability & Algorithmic Fairness
-* **Global & Local Explainability:** `TreeSHAP` identified discharge destination (`discharged_to_home`), prior inpatient admissions (`has_prior_inpatient`, `number_inpatient`, `total_prior_visits`), age, length of stay, and multimorbidity as top drivers. `PDP/ICE` curves confirmed monotonic risk increases from 0 → 3+ prior inpatient stays. Compared with `LIME`, `TreeSHAP` avoided proxy noise on local explanations and is selected for clinician-facing display.
-* **Baseline Fairness Audit (`fairlearn`):**
-  * **Gender:** DP Ratio `0.8122` (passes 0.80–1.25 benchmark); modest Recall gap (`29.47%` male vs. `37.31%` female).
-  * **Race:** DP Ratio `0.5171`, heavily skewed by tiny positive counts (`Asian`: 8, `Other`: 8 in test set). Well-powered comparison (`AfricanAmerican` vs. `Caucasian`) showed close Recall (`31.98%` vs. `34.47%`) with a `0.742` selection ratio.
-  * **Age Group:** DP Ratio `0.2098`; `Under 50` patients were flagged only `6.39%` of the time (`17.83%` Recall) despite having the **highest precision (`19.86%`)**.
-* **Mitigation Trade-Off (`ThresholdOptimizer`):** Tested on age groups using a leak-free evaluation split (n = 6,998). Equalized Odds Difference dropped **54.2%** (`0.2693 → 0.1234`), **but** total enrollment jumped from **`19.8% → 45.3%`** (pushing cost from **₱300,000 to ₱679,500** per 1,000 discharges) and collapsed `Under 50` precision to **`7.02%`**. Blind post-processing is rejected in favor of a Top-20% queue plus **clinician manual override** for high-risk younger patients.
+- **Why the Model Flags Patients (Explainability):** Using `TreeSHAP` (a tool that shows which factors push a patient's risk score up or down), the top drivers of 30-day readmission were **discharge destination** (`discharged_to_home`), **prior hospital admissions** (`has_prior_inpatient`, `number_inpatient`, `total_prior_visits`), **age**, **length of stay**, and **number of coexisting conditions** (multimorbidity). Trend plots (`PDP/ICE`) confirmed that risk climbs steadily as prior inpatient stays increase from 0 to 3 or more. Because `TreeSHAP` gave more reliable, less noisy explanations for individual patients than `LIME`, it was chosen for the clinician-facing view.
+- **Fairness Check Before Adjustments (`fairlearn`):**
+  - *Quick guide:* The **Demographic Parity (DP) Ratio** checks whether groups are flagged at roughly similar rates (target: `0.80–1.25`). **Recall** is the share of actual readmissions the model catches; **precision** is the share of flagged patients who truly return.
+  - **Gender:** Passes the target band (DP Ratio `0.8122`), with a modest gap in caught readmissions (`29.47%` for men vs. `37.31%` for women).
+  - **Race:** The overall score (`0.5171`) looks skewed mainly because two groups had very few readmissions in the test set (`Asian`: 8; `Other`: 8). Comparing the two larger groups (`AfricanAmerican` vs. `Caucasian`), catch rates were close (`31.98%` vs. `34.47%` Recall), though `AfricanAmerican` patients were flagged less often (`0.742` selection ratio).
+  - **Age Group:** Largest gap (DP Ratio `0.2098`). Patients **under 50** were flagged only `6.39%` of the time (catching `17.83%` of their readmissions), even though the model was **most accurate for them** when it did flag a case (`19.86%` precision).
+- **Testing an Automated Fairness Fix (`ThresholdOptimizer`):** Tested across age groups on a separate hold-out split (`n = 6,998`) to avoid leaking test data. The fairness gap (**Equalized Odds Difference**) dropped by **54.2%** (`0.2693 → 0.1234`), **but** it created major trade-offs:
+  - **Workload more than doubled:** Flagged discharges jumped from **`19.8%` to `45.3%`** (~`198` → `453` patients per 1,000 discharges).
+  - **Costs surged:** Pushing enrollment to `453` patients per 1,000 discharges raises costs from **₱300,000 to ₱679,500** under the private tertiary full package (`₱1,500/patient`), or from **₱100,000 to ₱226,500** under the public-ward incremental cost (`₱500/patient`).
+  - **Too many false alarms in younger patients:** Precision for the `Under 50` group fell from **`19.86%` to `7.02%`**.
+  - **Decision:** Skip the automated adjustment. Keep the predictable **Top-20% queue** (`200` patients per 1,000) and give **clinicians a manual override** to add high-risk younger patients directly.
 
 ## 6. Key Limitations & Governance
-1. **Therapeutic Drift (1999–2008 Data):** Predates SGLT2 inhibitors and GLP-1 receptor agonists; local recalibration on recent hospital EMR extracts is mandatory prior to clinical deployment.
-2. **Local Equity Auditing:** Philippine deployments should audit **payer tier (PhilHealth vs. HMO/private)**, **geographic access**, age, and sex—not imported U.S. race categories.
-3. **Low-Harm Clinical Use:** Scores trigger supportive care (tele-check-in, medication reconciliation) under Philippine data privacy standards, never restricted care or coverage denials.
+1. **Outdated Treatment Data (1999–2008):** These records come from before newer diabetes medicines—such as SGLT2 inhibitors and GLP-1 receptor agonists—were in standard use. Before using this tool on real patients, a hospital must retest and adjust it on its own recent electronic medical records (EMR).
+2. **Checking Fairness Locally:** Instead of relying on U.S. race categories, Philippine hospitals should check whether the model performs fairly across payment type (PhilHealth vs. HMO/private), geographic access to care, age, and sex.
+3. **Supportive, Low-Risk Use Only:** A high risk score should only trigger extra help—such as a follow-up phone call or a medication review—while following Philippine data privacy rules. It must never be used to limit care or deny coverage.
 
 ## 7. How to Reproduce
 1. Install dependencies: `pip install -r requirements.txt`
